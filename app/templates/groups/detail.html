@@ -1,0 +1,293 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1>{{ group.name }}</h1>
+        <p class="text-muted">
+            Community: <a href="{{ url_for('main.community_detail', community_id=group.community_id) }}">{{ group.community.name }}</a>
+        </p>
+        {% if group.description %}
+        <p class="text-secondary">{{ group.description }}</p>
+        {% endif %}
+    </div>
+    <div class="btn-group" role="group">
+        {% if can_join %}
+        <form method="POST" action="{{ url_for('main.join_group', group_id=group.id) }}" class="d-inline">
+            <button type="submit" class="btn btn-success">
+                <i class="fas fa-user-plus"></i> Join Group
+            </button>
+        </form>
+        {% elif can_leave %}
+        <form method="POST" action="{{ url_for('main.leave_group', group_id=group.id) }}" class="d-inline">
+            <button type="submit" class="btn btn-warning" 
+                    onclick="return confirm('Are you sure you want to leave this group?')">
+                <i class="fas fa-user-minus"></i> Leave Group
+            </button>
+        </form>
+        {% endif %}
+        
+        {% if can_manage %}
+        <a href="{{ url_for('main.edit_group', group_id=group.id) }}" 
+           class="btn btn-outline-primary">
+            <i class="fas fa-edit"></i> Edit Group
+        </a>
+        <a href="{{ url_for('main.group_members', group_id=group.id) }}" 
+           class="btn btn-outline-info">
+            <i class="fas fa-users"></i> Manage Members
+        </a>
+        {% endif %}
+        
+        {% if can_manage_participants %}
+        <a href="{{ url_for('main.group_participants', group_id=group.id) }}" class="btn btn-outline-success">
+            <i class="fas fa-user-check"></i> Manage Participants
+        </a>
+        {% endif %}
+        
+        {% if can_manage %}
+        <a href="{{ url_for('main.group_reading_tasks', group_id=group.id) }}" class="btn btn-outline-primary">
+            <i class="fas fa-book-open"></i> Reading Tasks
+        </a>
+        {% endif %}
+        
+        <a href="{{ url_for('main.community_groups', community_id=group.community_id) }}" 
+           class="btn btn-secondary">
+            <i class="fas fa-arrow-left"></i> Back to Groups
+        </a>
+    </div>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for category, message in messages %}
+            <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+{% endwith %}
+
+<!-- Group Statistics -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <div class="h2 text-primary mb-0">{{ stats.member_count }}</div>
+                <div class="text-muted">Total Members</div>
+                <div class="small text-muted">Max: {{ group.max_members }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <div class="h2 text-success mb-0">{{ stats.active_participants_count }}</div>
+                <div class="text-muted">Active Participants</div>
+                <div class="small text-muted">Max: 51</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <div class="h2 text-info mb-0">{{ stats.available_spots }}</div>
+                <div class="text-muted">Available Spots</div>
+                <div class="small text-muted">Min needed: {{ group.min_members }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <div class="h2 text-warning mb-0">{{ "%.0f"|format(stats.capacity_utilization) }}%</div>
+                <div class="text-muted">Capacity Used</div>
+                <div class="small text-muted">
+                    {% if stats.is_full %}
+                    <span class="text-danger">Full</span>
+                    {% elif stats.member_count < group.min_members %}
+                    <span class="text-warning">Needs Members</span>
+                    {% else %}
+                    <span class="text-success">Active</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Progress Bars -->
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-body">
+                <h6 class="card-title">Membership Capacity</h6>
+                <div class="progress mb-2" style="height: 20px;">
+                    <div class="progress-bar {{ 'bg-danger' if stats.is_full else 'bg-success' }}" 
+                         role="progressbar" 
+                         style="width: {{ stats.capacity_utilization }}%">
+                        {{ "%.0f"|format(stats.capacity_utilization) }}%
+                    </div>
+                </div>
+                <div class="d-flex justify-content-between small text-muted">
+                    <span>{{ stats.member_count }} / {{ group.max_members }} members</span>
+                    <span>{{ stats.available_spots }} spots available</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-body">
+                <h6 class="card-title">Participation Rate</h6>
+                <div class="progress mb-2" style="height: 20px;">
+                    <div class="progress-bar bg-info" 
+                         role="progressbar" 
+                         style="width: {{ stats.participation_rate }}%">
+                        {{ "%.0f"|format(stats.participation_rate) }}%
+                    </div>
+                </div>
+                <div class="d-flex justify-content-between small text-muted">
+                    <span>{{ stats.active_participants_count }} active participants</span>
+                    <span>{{ stats.member_count - stats.active_participants_count }} inactive</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Members Section -->
+{% if can_manage and stats.memberships %}
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h4 class="mb-0">
+            <i class="fas fa-users"></i> Members ({{ stats.member_count }})
+        </h4>
+        <a href="{{ url_for('main.group_members', group_id=group.id) }}" 
+           class="btn btn-primary btn-sm">
+            <i class="fas fa-cog"></i> Manage Members
+        </a>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Joined Date</th>
+                        <th>Status</th>
+                        <th>Role</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for membership in stats.memberships %}
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center">
+                                {% if membership.user.profile_picture %}
+                                <img src="{{ membership.user.profile_picture }}" 
+                                     alt="{{ membership.user.name }}" 
+                                     class="rounded-circle me-2" 
+                                     width="32" height="32">
+                                {% else %}
+                                <div class="bg-primary rounded-circle d-flex align-items-center justify-content-center me-2" 
+                                     style="width: 32px; height: 32px;">
+                                    <span class="text-white small">{{ membership.user.name[0].upper() }}</span>
+                                </div>
+                                {% endif %}
+                                {{ membership.user.name }}
+                            </div>
+                        </td>
+                        <td>{{ membership.user.email }}</td>
+                        <td>{{ membership.joined_at.strftime('%Y-%m-%d') }}</td>
+                        <td>
+                            {% if membership.user_id in [ap.user_id for ap in stats.active_participants] %}
+                            <span class="badge bg-success">Active Participant</span>
+                            {% else %}
+                            <span class="badge bg-secondary">Member</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% set is_admin = membership.user_id in [admin.user_id for admin in stats.admins] %}
+                            {% if is_admin %}
+                            <span class="badge bg-primary">Group Admin</span>
+                            {% else %}
+                            <span class="text-muted">Member</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% elif stats.member_count > 0 %}
+<div class="card mb-4">
+    <div class="card-header">
+        <h4 class="mb-0">
+            <i class="fas fa-users"></i> Members ({{ stats.member_count }})
+        </h4>
+    </div>
+    <div class="card-body">
+        <p class="text-muted">This group has {{ stats.member_count }} members.</p>
+        {% if stats.active_participants_count > 0 %}
+        <p class="text-muted">{{ stats.active_participants_count }} members are active participants in reading tasks.</p>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+<!-- Group Information -->
+<div class="card">
+    <div class="card-header">
+        <h4 class="mb-0">
+            <i class="fas fa-info-circle"></i> Group Information
+        </h4>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6">
+                <dl class="row">
+                    <dt class="col-sm-5">Created:</dt>
+                    <dd class="col-sm-7">{{ group.created_at.strftime('%B %d, %Y') }}</dd>
+                    
+                    <dt class="col-sm-5">Community:</dt>
+                    <dd class="col-sm-7">
+                        <a href="{{ url_for('main.community_detail', community_id=group.community_id) }}">
+                            {{ group.community.name }}
+                        </a>
+                    </dd>
+                    
+                    <dt class="col-sm-5">Member Limits:</dt>
+                    <dd class="col-sm-7">{{ group.min_members }} - {{ group.max_members }} members</dd>
+                </dl>
+            </div>
+            <div class="col-md-6">
+                <dl class="row">
+                    <dt class="col-sm-5">Current Status:</dt>
+                    <dd class="col-sm-7">
+                        {% if stats.is_full %}
+                        <span class="badge bg-danger">Full Capacity</span>
+                        {% elif stats.member_count < group.min_members %}
+                        <span class="badge bg-warning">Below Minimum</span>
+                        {% else %}
+                        <span class="badge bg-success">Active</span>
+                        {% endif %}
+                    </dd>
+                    
+                    <dt class="col-sm-5">Administrators:</dt>
+                    <dd class="col-sm-7">{{ stats.admin_count }} group admin(s)</dd>
+                    
+                    <dt class="col-sm-5">Participation:</dt>
+                    <dd class="col-sm-7">{{ "%.0f"|format(stats.participation_rate) }}% active participation</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Font Awesome for icons -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+{% endblock %}

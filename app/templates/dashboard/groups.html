@@ -1,0 +1,244 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1>My Groups</h1>
+            <div>
+                <a href="{{ url_for('main.dashboard') }}" class="btn btn-outline-secondary me-2">
+                    <i class="fas fa-arrow-left"></i> Back to Dashboard
+                </a>
+                {% if user.can_join_group() %}
+                <a href="{{ url_for('main.groups') }}" class="btn btn-primary">
+                    <i class="fas fa-plus"></i> Join More Groups
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Group Membership Summary -->
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card bg-primary text-white">
+            <div class="card-body text-center">
+                <h3>{{ group_overview|length }}</h3>
+                <p class="mb-0">Groups Joined</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card bg-info text-white">
+            <div class="card-body text-center">
+                <h3>{{ 3 - group_overview|length }}</h3>
+                <p class="mb-0">Groups Available</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card bg-success text-white">
+            <div class="card-body text-center">
+                {% set total_completed = group_overview|sum(attribute='completed_assignments') %}
+                <h3>{{ total_completed }}</h3>
+                <p class="mb-0">Total Completed</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Group Details -->
+{% if group_overview %}
+<div class="row">
+    {% for group_info in group_overview %}
+    <div class="col-lg-6 mb-4">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">{{ group_info.group.name }}</h5>
+                <span class="badge bg-secondary">{{ group_info.group.community.name }}</span>
+            </div>
+            <div class="card-body">
+                <!-- Group Information -->
+                <div class="row mb-3">
+                    <div class="col-6">
+                        <small class="text-muted">Members:</small>
+                        <div><strong>{{ group_info.member_count }}/{{ group_info.group.max_members }}</strong></div>
+                    </div>
+                    <div class="col-6">
+                        <small class="text-muted">Joined:</small>
+                        <div>{{ group_info.membership.joined_at.strftime('%b %d, %Y') }}</div>
+                    </div>
+                </div>
+
+                <!-- Current Assignments Progress -->
+                {% if group_info.total_assignments > 0 %}
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <small class="text-muted">Current Assignments:</small>
+                        <small class="text-muted">{{ group_info.completed_assignments }}/{{ group_info.total_assignments }}</small>
+                    </div>
+                    <div class="progress" style="height: 10px;">
+                        <div class="progress-bar 
+                            {% if group_info.completion_percentage == 100 %}bg-success
+                            {% elif group_info.completion_percentage >= 75 %}bg-info
+                            {% elif group_info.completion_percentage >= 50 %}bg-warning
+                            {% else %}bg-danger{% endif %}" 
+                             role="progressbar" 
+                             style="width: {{ group_info.completion_percentage }}%"
+                             aria-valuenow="{{ group_info.completion_percentage }}" 
+                             aria-valuemin="0" aria-valuemax="100">
+                        </div>
+                    </div>
+                    <small class="text-muted">{{ group_info.completion_percentage }}% completed</small>
+                </div>
+                {% endif %}
+
+                <!-- Current Reading Cycles -->
+                {% if group_info.current_cycles %}
+                <div class="mb-3">
+                    <small class="text-muted">Active Reading Cycles:</small>
+                    {% for cycle in group_info.current_cycles %}
+                    <div class="border rounded p-2 mt-1">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <strong>{{ cycle.reading_task.name }}</strong>
+                                <br><small class="text-muted">Cycle {{ cycle.cycle_number }}</small>
+                            </div>
+                            <div class="text-end">
+                                <span class="badge 
+                                    {% if cycle.status == 'completed' %}bg-success
+                                    {% elif cycle.status == 'overdue' %}bg-danger
+                                    {% elif cycle.status == 'active' %}bg-primary
+                                    {% else %}bg-secondary{% endif %}">
+                                    {{ cycle.status.title() }}
+                                </span>
+                                <br><small class="text-muted">{{ cycle.start_date.strftime('%b %d') }} - {{ cycle.end_date.strftime('%b %d') }}</small>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <!-- Current Assignments for this Group -->
+                {% if group_info.current_assignments %}
+                <div class="mb-3">
+                    <small class="text-muted">My Current Assignments:</small>
+                    <div class="mt-1">
+                        {% for assignment in group_info.current_assignments %}
+                        <div class="d-flex justify-content-between align-items-center py-1 border-bottom">
+                            <div>
+                                <strong>Chapter {{ assignment.chapter_number }}</strong>
+                                <br><small class="text-muted">{{ assignment.chapter_name }}</small>
+                            </div>
+                            <div class="text-end">
+                                {% if assignment.is_completed %}
+                                    <span class="badge bg-success">
+                                        <i class="fas fa-check"></i> Done
+                                    </span>
+                                {% elif assignment.is_overdue() %}
+                                    <span class="badge bg-danger">
+                                        <i class="fas fa-exclamation-triangle"></i> Overdue
+                                    </span>
+                                {% else %}
+                                    <span class="badge bg-primary">
+                                        <i class="fas fa-clock"></i> Pending
+                                    </span>
+                                {% endif %}
+                                <br><small class="text-muted">Due: {{ assignment.reading_cycle.end_date.strftime('%b %d') }}</small>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Group Description -->
+                {% if group_info.group.description %}
+                <div class="mb-3">
+                    <small class="text-muted">Description:</small>
+                    <p class="small">{{ group_info.group.description }}</p>
+                </div>
+                {% endif %}
+            </div>
+            <div class="card-footer">
+                <div class="d-flex justify-content-between align-items-center">
+                    <a href="{{ url_for('main.group_detail', id=group_info.group.id) }}" class="btn btn-sm btn-outline-primary">
+                        <i class="fas fa-eye"></i> View Details
+                    </a>
+                    <div class="btn-group" role="group">
+                        {% if group_info.current_assignments %}
+                        <a href="{{ url_for('main.dashboard_assignments') }}" class="btn btn-sm btn-success">
+                            <i class="fas fa-tasks"></i> My Tasks
+                        </a>
+                        {% endif %}
+                        <button type="button" class="btn btn-sm btn-outline-danger" 
+                                onclick="confirmLeaveGroup('{{ group_info.group.name }}', {{ group_info.group.id }})">
+                            <i class="fas fa-sign-out-alt"></i> Leave
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<!-- No groups message -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body text-center py-5">
+                <i class="fas fa-users fa-4x text-muted mb-4"></i>
+                <h4 class="text-muted">No groups joined yet</h4>
+                <p class="text-muted">Join groups to participate in Sai Parayanam reading activities and connect with fellow devotees.</p>
+                <a href="{{ url_for('main.groups') }}" class="btn btn-primary btn-lg">
+                    <i class="fas fa-plus"></i> Browse and Join Groups
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Leave Group Modal -->
+<div class="modal fade" id="leaveGroupModal" tabindex="-1" aria-labelledby="leaveGroupModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="leaveGroupModalLabel">Leave Group</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to leave <strong id="groupNameToLeave"></strong>?</p>
+                <div class="alert alert-warning">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <strong>Warning:</strong> If you have pending assignments in this group, you may lose access to them.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <form id="leaveGroupForm" method="POST" class="d-inline">
+                    <button type="submit" class="btn btn-danger">
+                        <i class="fas fa-sign-out-alt"></i> Leave Group
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function confirmLeaveGroup(groupName, groupId) {
+    document.getElementById('groupNameToLeave').textContent = groupName;
+    document.getElementById('leaveGroupForm').action = '/api/groups/' + groupId + '/leave';
+    
+    var modal = new bootstrap.Modal(document.getElementById('leaveGroupModal'));
+    modal.show();
+}
+</script>
+
+<!-- Font Awesome for icons -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+{% endblock %}

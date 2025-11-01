@@ -1,0 +1,17 @@
+# Development dependencies
+-r requirements.txt
+
+# Testing
+pytest==7.4.2
+pytest-flask==1.2.0
+pytest-cov==4.1.0
+factory-boy==3.3.0
+
+# Code quality
+flake8==6.0.0
+black==23.7.0
+isort==5.12.0
+
+# Development tools
+flask-shell-ipython==1.4.0
+python-dotenv==1.0.0

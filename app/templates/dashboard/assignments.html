@@ -1,0 +1,276 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1>My Assignments</h1>
+            <a href="{{ url_for('main.dashboard') }}" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left"></i> Back to Dashboard
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Summary Statistics -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card bg-primary text-white">
+            <div class="card-body text-center">
+                <h3>{{ assignment_stats.total_assignments }}</h3>
+                <p class="mb-0">Total Assignments</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-success text-white">
+            <div class="card-body text-center">
+                <h3>{{ assignment_stats.completed_assignments }}</h3>
+                <p class="mb-0">Completed</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-warning text-white">
+            <div class="card-body text-center">
+                <h3>{{ assignment_stats.overdue_assignments }}</h3>
+                <p class="mb-0">Overdue</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-info text-white">
+            <div class="card-body text-center">
+                <h3>{{ assignment_stats.completion_rate }}%</h3>
+                <p class="mb-0">Completion Rate</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Current Assignments -->
+{% if current_assignments %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-book text-primary"></i> Current Assignments
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Chapter</th>
+                                <th>Group</th>
+                                <th>Reading Cycle</th>
+                                <th>Assigned Date</th>
+                                <th>Deadline</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for assignment in current_assignments %}
+                            <tr class="{% if assignment.is_overdue() %}table-danger{% endif %}">
+                                <td>
+                                    <strong>{{ assignment.chapter_number }}</strong>
+                                    <br><small>{{ assignment.chapter_name }}</small>
+                                </td>
+                                <td>
+                                    {{ assignment.reading_cycle.reading_task.group.name }}
+                                    <br><small class="text-muted">{{ assignment.reading_cycle.reading_task.group.community.name }}</small>
+                                </td>
+                                <td>
+                                    Cycle {{ assignment.reading_cycle.cycle_number }}
+                                    <br><small class="text-muted">{{ assignment.reading_cycle.reading_task.name }}</small>
+                                </td>
+                                <td>{{ assignment.assigned_at.strftime('%b %d, %Y') }}</td>
+                                <td>
+                                    {{ assignment.reading_cycle.end_date.strftime('%b %d, %Y') }}
+                                    {% set days_left = assignment.days_until_deadline() %}
+                                    {% if days_left is not none %}
+                                        {% if days_left < 0 %}
+                                            <br><small class="text-danger"><strong>{{ -days_left }} days overdue</strong></small>
+                                        {% elif days_left == 0 %}
+                                            <br><small class="text-warning"><strong>Due today</strong></small>
+                                        {% elif days_left <= 2 %}
+                                            <br><small class="text-warning">{{ days_left }} days left</small>
+                                        {% else %}
+                                            <br><small class="text-muted">{{ days_left }} days left</small>
+                                        {% endif %}
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if assignment.is_completed %}
+                                        <span class="badge bg-success">
+                                            <i class="fas fa-check"></i> Completed
+                                        </span>
+                                    {% elif assignment.is_overdue() %}
+                                        <span class="badge bg-danger">
+                                            <i class="fas fa-exclamation-triangle"></i> Overdue
+                                        </span>
+                                    {% else %}
+                                        <span class="badge bg-primary">
+                                            <i class="fas fa-clock"></i> Pending
+                                        </span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if not assignment.is_completed %}
+                                    <form method="POST" action="{{ url_for('main.complete_chapter', assignment_id=assignment.id) }}" class="d-inline">
+                                        <button type="submit" class="btn btn-sm btn-success" onclick="return confirm('Mark this chapter as completed?')">
+                                            <i class="fas fa-check"></i> Complete
+                                        </button>
+                                    </form>
+                                    {% else %}
+                                    <form method="POST" action="{{ url_for('main.incomplete_chapter', assignment_id=assignment.id) }}" class="d-inline">
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary" onclick="return confirm('Mark this chapter as incomplete?')">
+                                            <i class="fas fa-undo"></i> Undo
+                                        </button>
+                                    </form>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Upcoming Assignments -->
+{% if upcoming_assignments %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-calendar-alt text-info"></i> Upcoming Assignments
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Chapter</th>
+                                <th>Group</th>
+                                <th>Reading Cycle</th>
+                                <th>Start Date</th>
+                                <th>Deadline</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for assignment in upcoming_assignments %}
+                            <tr>
+                                <td>
+                                    <strong>{{ assignment.chapter_number }}</strong>
+                                    <br><small>{{ assignment.chapter_name }}</small>
+                                </td>
+                                <td>
+                                    {{ assignment.reading_cycle.reading_task.group.name }}
+                                    <br><small class="text-muted">{{ assignment.reading_cycle.reading_task.group.community.name }}</small>
+                                </td>
+                                <td>
+                                    Cycle {{ assignment.reading_cycle.cycle_number }}
+                                    <br><small class="text-muted">{{ assignment.reading_cycle.reading_task.name }}</small>
+                                </td>
+                                <td>{{ assignment.reading_cycle.start_date.strftime('%b %d, %Y') }}</td>
+                                <td>{{ assignment.reading_cycle.end_date.strftime('%b %d, %Y') }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Completed Assignments -->
+{% if completed_assignments %}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-check-circle text-success"></i> Recently Completed
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Chapter</th>
+                                <th>Group</th>
+                                <th>Reading Cycle</th>
+                                <th>Completed Date</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for assignment in completed_assignments %}
+                            <tr>
+                                <td>
+                                    <strong>{{ assignment.chapter_number }}</strong>
+                                    <br><small>{{ assignment.chapter_name }}</small>
+                                </td>
+                                <td>
+                                    {{ assignment.reading_cycle.reading_task.group.name }}
+                                    <br><small class="text-muted">{{ assignment.reading_cycle.reading_task.group.community.name }}</small>
+                                </td>
+                                <td>
+                                    Cycle {{ assignment.reading_cycle.cycle_number }}
+                                    <br><small class="text-muted">{{ assignment.reading_cycle.reading_task.name }}</small>
+                                </td>
+                                <td>
+                                    {{ assignment.completed_at.strftime('%b %d, %Y at %I:%M %p') }}
+                                    <br><small class="text-success">
+                                        <i class="fas fa-check-circle"></i> Completed
+                                    </small>
+                                </td>
+                                <td>
+                                    <form method="POST" action="{{ url_for('main.incomplete_chapter', assignment_id=assignment.id) }}" class="d-inline">
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary" onclick="return confirm('Mark this chapter as incomplete?')">
+                                            <i class="fas fa-undo"></i> Undo
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- No assignments message -->
+{% if not current_assignments and not upcoming_assignments and not completed_assignments %}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body text-center py-5">
+                <i class="fas fa-book fa-4x text-muted mb-4"></i>
+                <h4 class="text-muted">No assignments found</h4>
+                <p class="text-muted">You don't have any chapter assignments yet. Join groups to participate in reading activities.</p>
+                <a href="{{ url_for('main.groups') }}" class="btn btn-primary">Browse Groups</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Font Awesome for icons -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+{% endblock %}

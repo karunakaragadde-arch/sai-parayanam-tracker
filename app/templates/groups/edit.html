@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title mb-0">
+                    <i class="fas fa-edit"></i> Edit Group: {{ group.name }}
+                </h3>
+                <p class="text-muted mb-0">Community: {{ group.community.name }}</p>
+            </div>
+            <div class="card-body">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                            <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show" role="alert">
+                                {{ message }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+
+                <form method="POST">
+                    <div class="mb-3">
+                        <label for="name" class="form-label">Group Name <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="name" name="name" 
+                               value="{{ request.form.name or group.name }}" 
+                               maxlength="100" required>
+                        <div class="form-text">Maximum 100 characters</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="description" class="form-label">Description</label>
+                        <textarea class="form-control" id="description" name="description" 
+                                  rows="3" placeholder="Optional description of the group">{{ request.form.description or group.description or '' }}</textarea>
+                        <div class="form-text">Provide a brief description of the group's purpose or focus</div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="max_members" class="form-label">Maximum Members <span class="text-danger">*</span></label>
+                                <input type="number" class="form-control" id="max_members" name="max_members" 
+                                       value="{{ request.form.max_members or group.max_members }}" 
+                                       min="1" max="100" required>
+                                <div class="form-text">Maximum number of members (1-100)</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="min_members" class="form-label">Minimum Members <span class="text-danger">*</span></label>
+                                <input type="number" class="form-control" id="min_members" name="min_members" 
+                                       value="{{ request.form.min_members or group.min_members }}" 
+                                       min="1" required>
+                                <div class="form-text">Minimum members for group activities</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        <strong>Current Status:</strong>
+                        <ul class="mb-0 mt-2">
+                            <li>Current members: {{ group.get_member_count() }}</li>
+                            <li>Active participants: {{ group.get_active_participants_count() }}</li>
+                            <li>You cannot reduce maximum members below the current membership count</li>
+                        </ul>
+                    </div>
+
+                    <div class="mb-3">
+                        <small class="text-muted">
+                            <i class="fas fa-info-circle"></i>
+                            Group created on {{ group.created_at.strftime('%B %d, %Y at %I:%M %p') }}
+                        </small>
+                    </div>
+
+                    <div class="d-flex justify-content-between">
+                        <a href="{{ url_for('main.group_detail', group_id=group.id) }}" 
+                           class="btn btn-secondary">
+                            <i class="fas fa-arrow-left"></i> Back to Group
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save"></i> Save Changes
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Validate that max_members >= min_members and current member count
+document.addEventListener('DOMContentLoaded', function() {
+    const maxMembersInput = document.getElementById('max_members');
+    const minMembersInput = document.getElementById('min_members');
+    const currentMemberCount = {{ group.get_member_count() }};
+    
+    function validateMemberLimits() {
+        const maxMembers = parseInt(maxMembersInput.value);
+        const minMembers = parseInt(minMembersInput.value);
+        
+        if (maxMembers && maxMembers < currentMemberCount) {
+            maxMembersInput.setCustomValidity(`Maximum members cannot be less than current member count (${currentMemberCount})`);
+        } else if (maxMembers && minMembers && maxMembers < minMembers) {
+            maxMembersInput.setCustomValidity('Maximum members must be greater than or equal to minimum members');
+            minMembersInput.setCustomValidity('Minimum members must be less than or equal to maximum members');
+        } else {
+            maxMembersInput.setCustomValidity('');
+            minMembersInput.setCustomValidity('');
+        }
+    }
+    
+    maxMembersInput.addEventListener('input', validateMemberLimits);
+    minMembersInput.addEventListener('input', validateMemberLimits);
+});
+</script>
+
+<!-- Font Awesome for icons -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+{% endblock %}

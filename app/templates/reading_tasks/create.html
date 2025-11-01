@@ -1,0 +1,324 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <!-- Header -->
+            <div class="mb-4">
+                <h2>{{ title }}</h2>
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb">
+                        <li class="breadcrumb-item"><a href="{{ url_for('main.communities') }}">Communities</a></li>
+                        <li class="breadcrumb-item"><a href="{{ url_for('main.community_detail', community_id=group.community_id) }}">{{ group.community.name }}</a></li>
+                        <li class="breadcrumb-item"><a href="{{ url_for('main.group_detail', group_id=group.id) }}">{{ group.name }}</a></li>
+                        <li class="breadcrumb-item"><a href="{{ url_for('main.group_reading_tasks', group_id=group.id) }}">Reading Tasks</a></li>
+                        <li class="breadcrumb-item active" aria-current="page">Create</li>
+                    </ol>
+                </nav>
+            </div>
+
+            <div class="row">
+                <div class="col-lg-8">
+                    <!-- Main Form -->
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">Reading Task Configuration</h5>
+                        </div>
+                        <div class="card-body">
+                            <form method="POST" id="createTaskForm">
+                                <!-- Basic Information -->
+                                <div class="row mb-3">
+                                    <div class="col-md-6">
+                                        <label for="name" class="form-label">Task Name <span class="text-danger">*</span></label>
+                                        <input type="text" class="form-control" id="name" name="name" 
+                                               value="{{ request.form.get('name', '') }}" required maxlength="100">
+                                        <div class="form-text">A descriptive name for this reading task</div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label for="cycle_type" class="form-label">Cycle Type <span class="text-danger">*</span></label>
+                                        <select class="form-select" id="cycle_type" name="cycle_type" required>
+                                            <option value="">Select cycle type...</option>
+                                            {% for key, value in cycle_types.items() %}
+                                            <option value="{{ value }}" 
+                                                    {% if request.form.get('cycle_type') == value %}selected{% endif %}>
+                                                {{ value.title() }}
+                                            </option>
+                                            {% endfor %}
+                                        </select>
+                                        <div class="form-text">How often the reading cycle repeats</div>
+                                    </div>
+                                </div>
+
+                                <!-- Task Type and Dates -->
+                                <div class="row mb-3">
+                                    <div class="col-md-4">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" id="is_recurring" name="is_recurring"
+                                                   {% if request.form.get('is_recurring') %}checked{% endif %}>
+                                            <label class="form-check-label" for="is_recurring">
+                                                Recurring Task
+                                            </label>
+                                        </div>
+                                        <div class="form-text">Task will repeat automatically</div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="start_date" class="form-label">Start Date</label>
+                                        <input type="date" class="form-control" id="start_date" name="start_date" 
+                                               value="{{ request.form.get('start_date', '') }}">
+                                        <div class="form-text">Leave empty for today</div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="end_date" class="form-label">End Date</label>
+                                        <input type="date" class="form-control" id="end_date" name="end_date" 
+                                               value="{{ request.form.get('end_date', '') }}" disabled>
+                                        <div class="form-text">Required for recurring tasks</div>
+                                    </div>
+                                </div>
+
+                                <!-- Deadline -->
+                                <div class="row mb-4">
+                                    <div class="col-md-6">
+                                        <label for="deadline_days" class="form-label">Deadline (Days)</label>
+                                        <input type="number" class="form-control" id="deadline_days" name="deadline_days" 
+                                               value="{{ request.form.get('deadline_days', 7) }}" min="1" max="365">
+                                        <div class="form-text">Number of days to complete each cycle</div>
+                                    </div>
+                                </div>
+
+                                <!-- Participant Selection -->
+                                <div class="mb-4">
+                                    <h6>Participant Selection</h6>
+                                    <div class="form-check mb-3">
+                                        <input class="form-check-input" type="checkbox" id="use_active_participants" name="use_active_participants" checked>
+                                        <label class="form-check-label" for="use_active_participants">
+                                            Use Active Participants ({{ active_participants|length }}/51)
+                                        </label>
+                                    </div>
+                                    
+                                    {% if active_participants|length != 51 %}
+                                    <div class="alert alert-warning" id="participant_warning">
+                                        <i class="fas fa-exclamation-triangle"></i>
+                                        <strong>Warning:</strong> This group has {{ active_participants|length }} active participants, but exactly 51 are required for Sai Parayanam reading tasks.
+                                        {% if active_participants|length < 51 %}
+                                        Please <a href="{{ url_for('main.group_participants', group_id=group.id) }}">select more active participants</a> before creating the task.
+                                        {% else %}
+                                        Please <a href="{{ url_for('main.group_participants', group_id=group.id) }}">adjust active participants</a> to exactly 51 before creating the task.
+                                        {% endif %}
+                                    </div>
+                                    {% endif %}
+
+                                    <!-- Manual Participant Selection (hidden by default) -->
+                                    <div id="manual_participants" style="display: none;">
+                                        <div class="card">
+                                            <div class="card-header">
+                                                <div class="d-flex justify-content-between align-items-center">
+                                                    <h6 class="mb-0">Select 51 Participants</h6>
+                                                    <span id="selected_count" class="badge bg-primary">0 selected</span>
+                                                </div>
+                                            </div>
+                                            <div class="card-body" style="max-height: 300px; overflow-y: auto;">
+                                                <div class="row">
+                                                    {% for member in group_members %}
+                                                    <div class="col-md-6 col-lg-4">
+                                                        <div class="form-check">
+                                                            <input class="form-check-input participant-checkbox" type="checkbox" 
+                                                                   id="participant_{{ member.id }}" name="participant_user_ids" value="{{ member.id }}">
+                                                            <label class="form-check-label" for="participant_{{ member.id }}">
+                                                                {{ member.name }}
+                                                            </label>
+                                                        </div>
+                                                    </div>
+                                                    {% endfor %}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Form Actions -->
+                                <div class="d-flex justify-content-between">
+                                    <a href="{{ url_for('main.group_reading_tasks', group_id=group.id) }}" class="btn btn-secondary">
+                                        <i class="fas fa-arrow-left"></i> Cancel
+                                    </a>
+                                    <button type="submit" class="btn btn-primary" id="submitBtn">
+                                        <i class="fas fa-plus"></i> Create Reading Task
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-4">
+                    <!-- Help Card -->
+                    <div class="card">
+                        <div class="card-header">
+                            <h6 class="card-title mb-0">
+                                <i class="fas fa-info-circle"></i> Reading Task Guide
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <h6>Cycle Types:</h6>
+                            <ul class="list-unstyled">
+                                <li><strong>Daily:</strong> New cycle every day</li>
+                                <li><strong>Weekly:</strong> New cycle every week</li>
+                                <li><strong>Monthly:</strong> New cycle every month</li>
+                            </ul>
+
+                            <h6 class="mt-3">Task Types:</h6>
+                            <ul class="list-unstyled">
+                                <li><strong>One-time:</strong> Single reading cycle</li>
+                                <li><strong>Recurring:</strong> Automatically creates new cycles until end date</li>
+                            </ul>
+
+                            <h6 class="mt-3">Participants:</h6>
+                            <p class="text-sm">
+                                Exactly 51 participants are required for Sai Parayanam reading tasks. 
+                                Each participant will be assigned one of the 51 chapters randomly.
+                            </p>
+
+                            <h6 class="mt-3">Combined Chapters:</h6>
+                            <p class="text-sm">
+                                Chapters 16&17, 18&19, and 43&44 are treated as single combined chapters 
+                                during assignment.
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Active Participants Preview -->
+                    {% if active_participants %}
+                    <div class="card mt-3">
+                        <div class="card-header">
+                            <h6 class="card-title mb-0">
+                                <i class="fas fa-users"></i> Active Participants ({{ active_participants|length }})
+                            </h6>
+                        </div>
+                        <div class="card-body" style="max-height: 300px; overflow-y: auto;">
+                            {% for participant in active_participants %}
+                            <div class="d-flex align-items-center mb-2">
+                                <div class="flex-grow-1">
+                                    <div class="fw-bold">{{ participant.user.name }}</div>
+                                    <small class="text-muted">{{ participant.user.email }}</small>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const isRecurringCheckbox = document.getElementById('is_recurring');
+    const endDateInput = document.getElementById('end_date');
+    const useActiveParticipantsCheckbox = document.getElementById('use_active_participants');
+    const manualParticipantsDiv = document.getElementById('manual_participants');
+    const participantCheckboxes = document.querySelectorAll('.participant-checkbox');
+    const selectedCountBadge = document.getElementById('selected_count');
+    const submitBtn = document.getElementById('submitBtn');
+    const participantWarning = document.getElementById('participant_warning');
+
+    // Handle recurring task checkbox
+    isRecurringCheckbox.addEventListener('change', function() {
+        endDateInput.disabled = !this.checked;
+        if (this.checked) {
+            endDateInput.required = true;
+        } else {
+            endDateInput.required = false;
+            endDateInput.value = '';
+        }
+    });
+
+    // Handle participant selection method
+    useActiveParticipantsCheckbox.addEventListener('change', function() {
+        if (this.checked) {
+            manualParticipantsDiv.style.display = 'none';
+            // Clear manual selections
+            participantCheckboxes.forEach(cb => cb.checked = false);
+            updateSelectedCount();
+        } else {
+            manualParticipantsDiv.style.display = 'block';
+        }
+        updateSubmitButton();
+    });
+
+    // Handle manual participant selection
+    participantCheckboxes.forEach(checkbox => {
+        checkbox.addEventListener('change', function() {
+            const selectedCount = document.querySelectorAll('.participant-checkbox:checked').length;
+            
+            // Limit to 51 selections
+            if (selectedCount > 51) {
+                this.checked = false;
+                alert('You can only select 51 participants.');
+                return;
+            }
+            
+            updateSelectedCount();
+            updateSubmitButton();
+        });
+    });
+
+    function updateSelectedCount() {
+        const selectedCount = document.querySelectorAll('.participant-checkbox:checked').length;
+        selectedCountBadge.textContent = selectedCount + ' selected';
+        
+        if (selectedCount === 51) {
+            selectedCountBadge.className = 'badge bg-success';
+        } else {
+            selectedCountBadge.className = 'badge bg-primary';
+        }
+    }
+
+    function updateSubmitButton() {
+        const activeParticipantCount = {{ active_participants|length }};
+        const useActiveParticipants = useActiveParticipantsCheckbox.checked;
+        const manualSelectedCount = document.querySelectorAll('.participant-checkbox:checked').length;
+        
+        let canSubmit = false;
+        
+        if (useActiveParticipants) {
+            canSubmit = activeParticipantCount === 51;
+        } else {
+            canSubmit = manualSelectedCount === 51;
+        }
+        
+        submitBtn.disabled = !canSubmit;
+        
+        if (!canSubmit) {
+            if (useActiveParticipants && activeParticipantCount !== 51) {
+                submitBtn.title = 'Group must have exactly 51 active participants';
+            } else if (!useActiveParticipants && manualSelectedCount !== 51) {
+                submitBtn.title = 'Please select exactly 51 participants';
+            }
+        } else {
+            submitBtn.title = '';
+        }
+    }
+
+    // Initial state
+    updateSelectedCount();
+    updateSubmitButton();
+
+    // Set minimum date to today
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('start_date').min = today;
+    document.getElementById('end_date').min = today;
+
+    // Update end date minimum when start date changes
+    document.getElementById('start_date').addEventListener('change', function() {
+        const startDate = this.value;
+        if (startDate) {
+            document.getElementById('end_date').min = startDate;
+        }
+    });
+});
+</script>
+{% endblock %}

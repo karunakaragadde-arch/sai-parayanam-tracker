@@ -1,0 +1,293 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1>Discover Groups</h1>
+            <div>
+                <a href="{{ url_for('main.my_groups') }}" class="btn btn-outline-primary me-2">
+                    <i class="fas fa-users"></i> My Groups ({{ user_group_count }})
+                </a>
+                <a href="{{ url_for('main.dashboard') }}" class="btn btn-outline-secondary">
+                    <i class="fas fa-tachometer-alt"></i> Dashboard
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Group Membership Status -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="alert {% if can_join_more %}alert-info{% else %}alert-warning{% endif %}">
+            <div class="d-flex align-items-center">
+                <div class="me-3">
+                    {% if can_join_more %}
+                        <i class="fas fa-info-circle fa-2x"></i>
+                    {% else %}
+                        <i class="fas fa-exclamation-triangle fa-2x"></i>
+                    {% endif %}
+                </div>
+                <div>
+                    <h5 class="mb-1">Group Membership Status</h5>
+                    {% if can_join_more %}
+                        <p class="mb-0">
+                            You are currently in <strong>{{ user_group_count }}</strong> out of <strong>{{ max_groups }}</strong> maximum groups.
+                            You can join <strong>{{ max_groups - user_group_count }}</strong> more group(s).
+                        </p>
+                    {% else %}
+                        <p class="mb-0">
+                            You have reached the maximum limit of <strong>{{ max_groups }}</strong> groups.
+                            To join a new group, you must first leave one of your current groups.
+                        </p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Search and Filter -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="fas fa-search"></i></span>
+                            <input type="text" class="form-control" id="searchGroups" placeholder="Search groups by name or community...">
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <select class="form-select" id="filterAvailability">
+                            <option value="">All Groups</option>
+                            <option value="available">Available to Join</option>
+                            <option value="full">Full Groups</option>
+                            <option value="member">My Groups</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <select class="form-select" id="filterCommunity">
+                            <option value="">All Communities</option>
+                            {% set communities = groups_data | map(attribute='community') | unique | list %}
+                            {% for community in communities %}
+                            <option value="{{ community.name }}">{{ community.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Groups Grid -->
+{% if groups_data %}
+<div class="row" id="groupsContainer">
+    {% for group_info in groups_data %}
+    <div class="col-lg-6 col-xl-4 mb-4 group-card" 
+         data-group-name="{{ group_info.group.name.lower() }}"
+         data-community-name="{{ group_info.community.name.lower() }}"
+         data-availability="{% if group_info.is_member %}member{% elif group_info.can_join %}available{% else %}full{% endif %}">
+        <div class="card h-100 {% if group_info.is_member %}border-success{% elif group_info.can_join %}border-primary{% else %}border-secondary{% endif %}">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h6 class="mb-0">{{ group_info.group.name }}</h6>
+                <div>
+                    {% if group_info.is_member %}
+                        <span class="badge bg-success">
+                            <i class="fas fa-check"></i> Member
+                        </span>
+                    {% elif group_info.can_join %}
+                        <span class="badge bg-primary">
+                            <i class="fas fa-plus"></i> Available
+                        </span>
+                    {% else %}
+                        <span class="badge bg-secondary">
+                            <i class="fas fa-lock"></i> 
+                            {% if group_info.is_full %}Full{% else %}Unavailable{% endif %}
+                        </span>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="card-body">
+                <!-- Community -->
+                <div class="mb-2">
+                    <small class="text-muted">Community:</small>
+                    <div><strong>{{ group_info.community.name }}</strong></div>
+                </div>
+
+                <!-- Description -->
+                {% if group_info.group.description %}
+                <div class="mb-3">
+                    <small class="text-muted">Description:</small>
+                    <p class="small">{{ group_info.group.description }}</p>
+                </div>
+                {% endif %}
+
+                <!-- Member Count -->
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <small class="text-muted">Members:</small>
+                        <small class="text-muted">{{ group_info.member_count }}/{{ group_info.group.max_members }}</small>
+                    </div>
+                    <div class="progress" style="height: 8px;">
+                        {% set member_percentage = (group_info.member_count / group_info.group.max_members * 100) %}
+                        <div class="progress-bar 
+                            {% if member_percentage >= 100 %}bg-danger
+                            {% elif member_percentage >= 90 %}bg-warning
+                            {% elif member_percentage >= 70 %}bg-info
+                            {% else %}bg-success{% endif %}" 
+                             role="progressbar" 
+                             style="width: {{ member_percentage }}%"
+                             aria-valuenow="{{ member_percentage }}" 
+                             aria-valuemin="0" aria-valuemax="100">
+                        </div>
+                    </div>
+                    <small class="text-muted">
+                        {% if group_info.is_full %}
+                            Group is full
+                        {% elif group_info.has_space %}
+                            {{ group_info.group.max_members - group_info.member_count }} spots available
+                        {% endif %}
+                    </small>
+                </div>
+
+                <!-- Active Participants -->
+                <div class="mb-3">
+                    <small class="text-muted">Active Participants:</small>
+                    <div>{{ group_info.stats.active_participants_count }}/51</div>
+                </div>
+
+                <!-- Join Status Message -->
+                {% if not group_info.is_member and not group_info.can_join %}
+                <div class="alert alert-warning alert-sm py-2">
+                    <small><i class="fas fa-info-circle"></i> {{ group_info.join_message }}</small>
+                </div>
+                {% endif %}
+            </div>
+            <div class="card-footer">
+                <div class="d-flex justify-content-between align-items-center">
+                    <a href="{{ url_for('main.group_detail', group_id=group_info.group.id) }}" 
+                       class="btn btn-sm btn-outline-primary">
+                        <i class="fas fa-eye"></i> View Details
+                    </a>
+                    
+                    {% if group_info.is_member %}
+                        <div class="btn-group" role="group">
+                            <a href="{{ url_for('main.dashboard_groups') }}" class="btn btn-sm btn-success">
+                                <i class="fas fa-tachometer-alt"></i> Dashboard
+                            </a>
+                            <form method="POST" action="{{ url_for('main.leave_group', group_id=group_info.group.id) }}" class="d-inline">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" 
+                                        onclick="return confirm('Are you sure you want to leave {{ group_info.group.name }}?')">
+                                    <i class="fas fa-sign-out-alt"></i> Leave
+                                </button>
+                            </form>
+                        </div>
+                    {% elif group_info.can_join %}
+                        <form method="POST" action="{{ url_for('main.join_group', group_id=group_info.group.id) }}" class="d-inline">
+                            <button type="submit" class="btn btn-sm btn-primary" 
+                                    onclick="return confirm('Join {{ group_info.group.name }}?')">
+                                <i class="fas fa-plus"></i> Join Group
+                            </button>
+                        </form>
+                    {% else %}
+                        <button type="button" class="btn btn-sm btn-secondary" disabled>
+                            <i class="fas fa-lock"></i> Cannot Join
+                        </button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<!-- No groups message -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body text-center py-5">
+                <i class="fas fa-users fa-4x text-muted mb-4"></i>
+                <h4 class="text-muted">No groups available</h4>
+                <p class="text-muted">There are currently no groups available to join. Check back later or contact an administrator.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- JavaScript for search and filtering -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const searchInput = document.getElementById('searchGroups');
+    const availabilityFilter = document.getElementById('filterAvailability');
+    const communityFilter = document.getElementById('filterCommunity');
+    const groupCards = document.querySelectorAll('.group-card');
+
+    function filterGroups() {
+        const searchTerm = searchInput.value.toLowerCase();
+        const availabilityValue = availabilityFilter.value;
+        const communityValue = communityFilter.value.toLowerCase();
+
+        groupCards.forEach(card => {
+            const groupName = card.dataset.groupName;
+            const communityName = card.dataset.communityName;
+            const availability = card.dataset.availability;
+
+            let showCard = true;
+
+            // Search filter
+            if (searchTerm && !groupName.includes(searchTerm) && !communityName.includes(searchTerm)) {
+                showCard = false;
+            }
+
+            // Availability filter
+            if (availabilityValue && availability !== availabilityValue) {
+                showCard = false;
+            }
+
+            // Community filter
+            if (communityValue && communityName !== communityValue) {
+                showCard = false;
+            }
+
+            card.style.display = showCard ? 'block' : 'none';
+        });
+
+        // Show/hide no results message
+        const visibleCards = Array.from(groupCards).filter(card => card.style.display !== 'none');
+        let noResultsMsg = document.getElementById('noResultsMessage');
+        
+        if (visibleCards.length === 0) {
+            if (!noResultsMsg) {
+                noResultsMsg = document.createElement('div');
+                noResultsMsg.id = 'noResultsMessage';
+                noResultsMsg.className = 'col-12';
+                noResultsMsg.innerHTML = `
+                    <div class="card">
+                        <div class="card-body text-center py-4">
+                            <i class="fas fa-search fa-3x text-muted mb-3"></i>
+                            <h5 class="text-muted">No groups found</h5>
+                            <p class="text-muted">Try adjusting your search criteria or filters.</p>
+                        </div>
+                    </div>
+                `;
+                document.getElementById('groupsContainer').appendChild(noResultsMsg);
+            }
+        } else if (noResultsMsg) {
+            noResultsMsg.remove();
+        }
+    }
+
+    searchInput.addEventListener('input', filterGroups);
+    availabilityFilter.addEventListener('change', filterGroups);
+    communityFilter.addEventListener('change', filterGroups);
+});
+</script>
+
+<!-- Font Awesome for icons -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+{% endblock %}

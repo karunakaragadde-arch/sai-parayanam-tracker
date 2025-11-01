@@ -38,7 +38,7 @@ The application follows a layered architecture pattern:
 - **Email Service**: SMTP/SendGrid
 - **Task Scheduling**: Celery with Redis
 - **Frontend**: Flask Templates with Bootstrap (or React for SPA)
-- **Deployment**: Docker containers
+w- **Deployment**: Docker containers
 
 ### Organizational Hierarchy
 

@@ -1,0 +1,492 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <!-- Header -->
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h2>{{ title }}</h2>
+                    <nav aria-label="breadcrumb">
+                        <ol class="breadcrumb">
+                            <li class="breadcrumb-item"><a href="{{ url_for('main.communities') }}">Communities</a></li>
+                            <li class="breadcrumb-item"><a href="{{ url_for('main.community_detail', community_id=reading_task.group.community_id) }}">{{ reading_task.group.community.name }}</a></li>
+                            <li class="breadcrumb-item"><a href="{{ url_for('main.group_detail', group_id=reading_task.group_id) }}">{{ reading_task.group.name }}</a></li>
+                            <li class="breadcrumb-item"><a href="{{ url_for('main.group_reading_tasks', group_id=reading_task.group_id) }}">Reading Tasks</a></li>
+                            <li class="breadcrumb-item"><a href="{{ url_for('main.reading_task_detail', task_id=reading_task.id) }}">{{ reading_task.name }}</a></li>
+                            <li class="breadcrumb-item active" aria-current="page">Cycle {{ cycle.cycle_number }}</li>
+                        </ol>
+                    </nav>
+                </div>
+                <div>
+                    <a href="{{ url_for('main.reading_task_detail', task_id=reading_task.id) }}" class="btn btn-secondary">
+                        <i class="fas fa-arrow-left"></i> Back to Task
+                    </a>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-lg-9">
+                    <!-- Cycle Overview -->
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <h5 class="card-title mb-0">Cycle Overview</h5>
+                                <div>
+                                    {% if cycle.status == 'pending' %}
+                                        <span class="badge bg-secondary fs-6">Pending</span>
+                                    {% elif cycle.status == 'active' %}
+                                        <span class="badge bg-primary fs-6">Active</span>
+                                    {% elif cycle.status == 'completed' %}
+                                        <span class="badge bg-success fs-6">Completed</span>
+                                    {% elif cycle.status == 'overdue' %}
+                                        <span class="badge bg-danger fs-6">Overdue</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <table class="table table-borderless table-sm">
+                                        <tr>
+                                            <td><strong>Period:</strong></td>
+                                            <td>{{ cycle.start_date.strftime('%Y-%m-%d') }} to {{ cycle.end_date.strftime('%Y-%m-%d') }}</td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Duration:</strong></td>
+                                            <td>{{ (cycle.end_date - cycle.start_date).days + 1 }} days</td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Progress:</strong></td>
+                                            <td>
+                                                <div class="d-flex align-items-center">
+                                                    <div class="progress me-2" style="width: 100px; height: 20px;">
+                                                        <div class="progress-bar" role="progressbar" 
+                                                             style="width: {{ cycle.get_completion_percentage() }}%"
+                                                             aria-valuenow="{{ cycle.get_completion_percentage() }}" 
+                                                             aria-valuemin="0" aria-valuemax="100">
+                                                        </div>
+                                                    </div>
+                                                    <span class="fw-bold">{{ "%.1f"|format(cycle.get_completion_percentage()) }}%</span>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    </table>
+                                </div>
+                                <div class="col-md-6">
+                                    <table class="table table-borderless table-sm">
+                                        <tr>
+                                            <td><strong>Completed:</strong></td>
+                                            <td>{{ assignments|selectattr('is_completed')|list|length }}/51 chapters</td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Remaining:</strong></td>
+                                            <td>{{ assignments|rejectattr('is_completed')|list|length }} chapters</td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Task:</strong></td>
+                                            <td>{{ reading_task.name }}</td>
+                                        </tr>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Chapter Assignments -->
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <h5 class="card-title mb-0">Chapter Assignments</h5>
+                                <div class="d-flex gap-2">
+                                    <div class="btn-group btn-group-sm" role="group">
+                                        <input type="radio" class="btn-check" name="filter" id="filter_all" checked>
+                                        <label class="btn btn-outline-primary" for="filter_all">All</label>
+                                        
+                                        <input type="radio" class="btn-check" name="filter" id="filter_completed">
+                                        <label class="btn btn-outline-success" for="filter_completed">Completed</label>
+                                        
+                                        <input type="radio" class="btn-check" name="filter" id="filter_pending">
+                                        <label class="btn btn-outline-warning" for="filter_pending">Pending</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-hover" id="assignmentsTable">
+                                    <thead>
+                                        <tr>
+                                            <th>Chapter</th>
+                                            <th>Assigned To</th>
+                                            <th>Status</th>
+                                            <th>Assigned Date</th>
+                                            <th>Completed Date</th>
+                                            {% if can_reassign %}
+                                            <th>Actions</th>
+                                            {% endif %}
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for assignment in assignments %}
+                                        <tr class="assignment-row" data-status="{{ 'completed' if assignment.is_completed else 'pending' }}">
+                                            <td>
+                                                <div class="d-flex align-items-center">
+                                                    <span class="badge bg-light text-dark me-2">{{ assignment.chapter_number }}</span>
+                                                    <span>{{ assignment.chapter_name }}</span>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <div class="d-flex align-items-center">
+                                                    <div>
+                                                        <div class="fw-bold">{{ assignment.user.name }}</div>
+                                                        <small class="text-muted">{{ assignment.user.email }}</small>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                {% if assignment.is_completed %}
+                                                    <span class="badge bg-success">
+                                                        <i class="fas fa-check"></i> Completed
+                                                    </span>
+                                                {% else %}
+                                                    {% if assignment.is_overdue() %}
+                                                        <span class="badge bg-danger">
+                                                            <i class="fas fa-exclamation-triangle"></i> Overdue
+                                                        </span>
+                                                    {% else %}
+                                                        <span class="badge bg-warning">
+                                                            <i class="fas fa-clock"></i> Pending
+                                                        </span>
+                                                    {% endif %}
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                <small>{{ assignment.assigned_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                                            </td>
+                                            <td>
+                                                {% if assignment.completed_at %}
+                                                    <small>{{ assignment.completed_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                                                {% else %}
+                                                    <small class="text-muted">-</small>
+                                                {% endif %}
+                                            </td>
+                                            {% if can_reassign %}
+                                            <td>
+                                                <div class="dropdown">
+                                                    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                                                        <i class="fas fa-ellipsis-v"></i>
+                                                    </button>
+                                                    <ul class="dropdown-menu">
+                                                        {% if not assignment.is_completed %}
+                                                        <li>
+                                                            <button class="dropdown-item" onclick="showReassignModal({{ assignment.id }}, '{{ assignment.chapter_name }}', '{{ assignment.user.name }}')">
+                                                                <i class="fas fa-exchange-alt"></i> Reassign
+                                                            </button>
+                                                        </li>
+                                                        <li>
+                                                            <button class="dropdown-item" onclick="markCompleted({{ assignment.id }})">
+                                                                <i class="fas fa-check"></i> Mark Completed
+                                                            </button>
+                                                        </li>
+                                                        {% else %}
+                                                        <li>
+                                                            <button class="dropdown-item" onclick="markIncomplete({{ assignment.id }})">
+                                                                <i class="fas fa-undo"></i> Mark Incomplete
+                                                            </button>
+                                                        </li>
+                                                        {% endif %}
+                                                    </ul>
+                                                </div>
+                                            </td>
+                                            {% endif %}
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-3">
+                    <!-- Quick Stats -->
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h6 class="card-title mb-0">
+                                <i class="fas fa-chart-pie"></i> Quick Stats
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row text-center">
+                                <div class="col-12 mb-3">
+                                    <div class="border rounded p-3">
+                                        <div class="h4 text-success mb-1">{{ assignments|selectattr('is_completed')|list|length }}</div>
+                                        <div class="text-sm text-muted">Completed</div>
+                                    </div>
+                                </div>
+                                <div class="col-12 mb-3">
+                                    <div class="border rounded p-3">
+                                        <div class="h4 text-warning mb-1">{{ assignments|rejectattr('is_completed')|list|length }}</div>
+                                        <div class="text-sm text-muted">Pending</div>
+                                    </div>
+                                </div>
+                                <div class="col-12 mb-3">
+                                    <div class="border rounded p-3">
+                                        <div class="h4 text-danger mb-1">
+                                            {{ assignments|selectattr('is_overdue')|rejectattr('is_completed')|list|length }}
+                                        </div>
+                                        <div class="text-sm text-muted">Overdue</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Cycle Timeline -->
+                    <div class="card">
+                        <div class="card-header">
+                            <h6 class="card-title mb-0">
+                                <i class="fas fa-calendar-alt"></i> Timeline
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="timeline">
+                                <div class="timeline-item">
+                                    <div class="timeline-marker bg-primary"></div>
+                                    <div class="timeline-content">
+                                        <h6 class="timeline-title">Cycle Started</h6>
+                                        <p class="timeline-text">{{ cycle.start_date.strftime('%B %d, %Y') }}</p>
+                                    </div>
+                                </div>
+                                
+                                {% if cycle.status == 'completed' %}
+                                <div class="timeline-item">
+                                    <div class="timeline-marker bg-success"></div>
+                                    <div class="timeline-content">
+                                        <h6 class="timeline-title">Completed</h6>
+                                        <p class="timeline-text">All chapters finished</p>
+                                    </div>
+                                </div>
+                                {% endif %}
+                                
+                                <div class="timeline-item">
+                                    <div class="timeline-marker {{ 'bg-success' if cycle.status == 'completed' else ('bg-danger' if cycle.status == 'overdue' else 'bg-secondary') }}"></div>
+                                    <div class="timeline-content">
+                                        <h6 class="timeline-title">
+                                            {% if cycle.status == 'completed' %}
+                                                Cycle Ended
+                                            {% elif cycle.status == 'overdue' %}
+                                                Deadline Passed
+                                            {% else %}
+                                                Deadline
+                                            {% endif %}
+                                        </h6>
+                                        <p class="timeline-text">{{ cycle.end_date.strftime('%B %d, %Y') }}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Reassign Modal -->
+{% if can_reassign %}
+<div class="modal fade" id="reassignModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Reassign Chapter</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Reassign <strong id="chapterName"></strong> from <strong id="currentUser"></strong> to:</p>
+                <select class="form-select" id="newUserId">
+                    <option value="">Select new assignee...</option>
+                    {% for member in group_members %}
+                    <option value="{{ member.id }}">{{ member.name }} ({{ member.email }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="confirmReassign()">Reassign</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentAssignmentId = null;
+
+// Filter functionality
+document.addEventListener('DOMContentLoaded', function() {
+    const filterButtons = document.querySelectorAll('input[name="filter"]');
+    const rows = document.querySelectorAll('.assignment-row');
+    
+    filterButtons.forEach(button => {
+        button.addEventListener('change', function() {
+            const filter = this.id.replace('filter_', '');
+            
+            rows.forEach(row => {
+                if (filter === 'all') {
+                    row.style.display = '';
+                } else {
+                    const status = row.dataset.status;
+                    row.style.display = status === filter ? '' : 'none';
+                }
+            });
+        });
+    });
+});
+
+{% if can_reassign %}
+function showReassignModal(assignmentId, chapterName, currentUser) {
+    currentAssignmentId = assignmentId;
+    document.getElementById('chapterName').textContent = chapterName;
+    document.getElementById('currentUser').textContent = currentUser;
+    document.getElementById('newUserId').value = '';
+    
+    const modal = new bootstrap.Modal(document.getElementById('reassignModal'));
+    modal.show();
+}
+
+function confirmReassign() {
+    const newUserId = document.getElementById('newUserId').value;
+    if (!newUserId) {
+        alert('Please select a new assignee.');
+        return;
+    }
+    
+    fetch(`/api/reading-cycles/{{ cycle.id }}/assignments/${currentAssignmentId}/reassign`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            to_user_id: parseInt(newUserId)
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.error) {
+            alert('Error: ' + data.error);
+        } else {
+            alert('Chapter reassigned successfully!');
+            location.reload();
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred while reassigning the chapter.');
+    });
+    
+    bootstrap.Modal.getInstance(document.getElementById('reassignModal')).hide();
+}
+
+function markCompleted(assignmentId) {
+    if (!confirm('Mark this chapter as completed?')) return;
+    
+    fetch(`/api/assignments/${assignmentId}/complete`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.error) {
+            alert('Error: ' + data.error);
+        } else {
+            alert('Chapter marked as completed!');
+            location.reload();
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred while updating the chapter status.');
+    });
+}
+
+function markIncomplete(assignmentId) {
+    if (!confirm('Mark this chapter as incomplete?')) return;
+    
+    fetch(`/api/assignments/${assignmentId}/incomplete`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.error) {
+            alert('Error: ' + data.error);
+        } else {
+            alert('Chapter marked as incomplete!');
+            location.reload();
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred while updating the chapter status.');
+    });
+}
+{% endif %}
+
+// Auto-refresh every 2 minutes
+setInterval(function() {
+    location.reload();
+}, 120000);
+</script>
+
+<style>
+.timeline {
+    position: relative;
+    padding-left: 30px;
+}
+
+.timeline-item {
+    position: relative;
+    margin-bottom: 20px;
+}
+
+.timeline-marker {
+    position: absolute;
+    left: -35px;
+    top: 5px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+}
+
+.timeline-item:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    left: -29px;
+    top: 17px;
+    width: 2px;
+    height: calc(100% + 8px);
+    background-color: #dee2e6;
+}
+
+.timeline-title {
+    font-size: 0.9rem;
+    margin-bottom: 0.25rem;
+}
+
+.timeline-text {
+    font-size: 0.8rem;
+    color: #6c757d;
+    margin-bottom: 0;
+}
+</style>
+{% endblock %}

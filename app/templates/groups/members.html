@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1>Manage Members</h1>
+        <p class="text-muted">Group: {{ group.name }} in {{ group.community.name }}</p>
+    </div>
+    <a href="{{ url_for('main.group_detail', group_id=group.id) }}" 
+       class="btn btn-secondary">
+        <i class="fas fa-arrow-left"></i> Back to Group
+    </a>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for category, message in messages %}
+            <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+{% endwith %}
+
+<!-- Group Status Overview -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <div class="h3 text-primary mb-0">{{ stats.member_count }}</div>
+                <div class="text-muted">Current Members</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <div class="h3 text-success mb-0">{{ stats.active_participants_count }}</div>
+                <div class="text-muted">Active Participants</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <div class="h3 text-info mb-0">{{ stats.available_spots }}</div>
+                <div class="text-muted">Available Spots</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <div class="h3 text-warning mb-0">{{ group.max_members }}</div>
+                <div class="text-muted">Maximum Capacity</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add New Member -->
+{% if available_users and not stats.is_full %}
+<div class="card mb-4">
+    <div class="card-header">
+        <h4 class="mb-0">
+            <i class="fas fa-user-plus"></i> Add New Member
+        </h4>
+    </div>
+    <div class="card-body">
+        <form method="POST" action="{{ url_for('main.add_member_to_group', group_id=group.id) }}">
+            <div class="row">
+                <div class="col-md-8">
+                    <label for="user_id" class="form-label">Select User</label>
+                    <select class="form-select" id="user_id" name="user_id" required>
+                        <option value="">Choose a user to add...</option>
+                        {% for user in available_users %}
+                        <option value="{{ user.id }}">{{ user.name }} ({{ user.email }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-plus"></i> Add Member
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{% elif stats.is_full %}
+<div class="alert alert-warning">
+    <i class="fas fa-exclamation-triangle"></i>
+    <strong>Group is Full:</strong> This group has reached its maximum capacity of {{ group.max_members }} members.
+</div>
+{% elif not available_users %}
+<div class="alert alert-info">
+    <i class="fas fa-info-circle"></i>
+    <strong>No Available Users:</strong> All eligible users in this community are already members of this group.
+</div>
+{% endif %}
+
+<!-- Current Members -->
+<div class="card">
+    <div class="card-header">
+        <h4 class="mb-0">
+            <i class="fas fa-users"></i> Current Members ({{ stats.member_count }})
+        </h4>
+    </div>
+    <div class="card-body">
+        {% if stats.memberships %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Member</th>
+                        <th>Email</th>
+                        <th>Joined Date</th>
+                        <th>Status</th>
+                        <th>Role</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for membership in stats.memberships %}
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center">
+                                {% if membership.user.profile_picture %}
+                                <img src="{{ membership.user.profile_picture }}" 
+                                     alt="{{ membership.user.name }}" 
+                                     class="rounded-circle me-2" 
+                                     width="40" height="40">
+                                {% else %}
+                                <div class="bg-primary rounded-circle d-flex align-items-center justify-content-center me-2" 
+                                     style="width: 40px; height: 40px;">
+                                    <span class="text-white">{{ membership.user.name[0].upper() }}</span>
+                                </div>
+                                {% endif %}
+                                <div>
+                                    <div class="fw-bold">{{ membership.user.name }}</div>
+                                    <div class="small text-muted">ID: {{ membership.user.id }}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>{{ membership.user.email }}</td>
+                        <td>{{ membership.joined_at.strftime('%Y-%m-%d %I:%M %p') }}</td>
+                        <td>
+                            {% if membership.user_id in [ap.user_id for ap in stats.active_participants] %}
+                            <span class="badge bg-success">Active Participant</span>
+                            {% else %}
+                            <span class="badge bg-secondary">Member</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% set is_admin = membership.user_id in [admin.user_id for admin in stats.admins] %}
+                            {% if is_admin %}
+                            <span class="badge bg-primary">Group Admin</span>
+                            {% else %}
+                            <span class="text-muted">Member</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if membership.user_id != current_user.id %}
+                            <button type="button" class="btn btn-outline-danger btn-sm" 
+                                    data-bs-toggle="modal" 
+                                    data-bs-target="#removeModal{{ membership.user_id }}">
+                                <i class="fas fa-user-minus"></i> Remove
+                            </button>
+                            {% else %}
+                            <span class="text-muted small">
+                                <i class="fas fa-info-circle"></i> You cannot remove yourself
+                            </span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-4">
+            <i class="fas fa-users fa-2x text-muted mb-3"></i>
+            <p class="text-muted">No members in this group yet.</p>
+            {% if available_users %}
+            <p class="text-muted">Use the form above to add the first member.</p>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Member Guidelines -->
+<div class="card mt-4">
+    <div class="card-header">
+        <h5 class="mb-0">
+            <i class="fas fa-info-circle"></i> Membership Guidelines
+        </h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6">
+                <h6 class="text-primary">Group Limits</h6>
+                <ul class="small">
+                    <li>Minimum members: {{ group.min_members }}</li>
+                    <li>Maximum members: {{ group.max_members }}</li>
+                    <li>Maximum active participants: 51</li>
+                    <li>Each user can join up to 3 groups</li>
+                </ul>
+            </div>
+            <div class="col-md-6">
+                <h6 class="text-primary">Member Status</h6>
+                <ul class="small">
+                    <li><strong>Member:</strong> Basic group membership</li>
+                    <li><strong>Active Participant:</strong> Selected for reading tasks</li>
+                    <li><strong>Group Admin:</strong> Can manage group and members</li>
+                    <li>Members can leave groups at any time</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Remove Member Modals -->
+{% for membership in stats.memberships %}
+{% if membership.user_id != current_user.id %}
+<div class="modal fade" id="removeModal{{ membership.user_id }}" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Remove Member</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to remove <strong>{{ membership.user.name }}</strong> from this group?</p>
+                <p class="text-warning">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    This will immediately remove their membership and any active participant status.
+                </p>
+                {% if membership.user_id in [ap.user_id for ap in stats.active_participants] %}
+                <p class="text-info">
+                    <i class="fas fa-info-circle"></i>
+                    This user is currently an active participant and will be removed from reading tasks.
+                </p>
+                {% endif %}
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <form method="POST" 
+                      action="{{ url_for('main.remove_member_from_group', group_id=group.id, user_id=membership.user_id) }}" 
+                      class="d-inline">
+                    <button type="submit" class="btn btn-danger">Remove Member</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endfor %}
+
+<!-- Font Awesome for icons -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+{% endblock %}

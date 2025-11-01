@@ -1,0 +1,338 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <!-- Header -->
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h2>{{ title }}</h2>
+                    <nav aria-label="breadcrumb">
+                        <ol class="breadcrumb">
+                            <li class="breadcrumb-item"><a href="{{ url_for('main.communities') }}">Communities</a></li>
+                            <li class="breadcrumb-item"><a href="{{ url_for('main.community_detail', community_id=reading_task.group.community_id) }}">{{ reading_task.group.community.name }}</a></li>
+                            <li class="breadcrumb-item"><a href="{{ url_for('main.group_detail', group_id=reading_task.group_id) }}">{{ reading_task.group.name }}</a></li>
+                            <li class="breadcrumb-item"><a href="{{ url_for('main.group_reading_tasks', group_id=reading_task.group_id) }}">Reading Tasks</a></li>
+                            <li class="breadcrumb-item active" aria-current="page">{{ reading_task.name }}</li>
+                        </ol>
+                    </nav>
+                </div>
+                {% if can_manage %}
+                <div class="dropdown">
+                    <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                        <i class="fas fa-cog"></i> Actions
+                    </button>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="{{ url_for('main.edit_reading_task', task_id=reading_task.id) }}">
+                            <i class="fas fa-edit"></i> Edit Task
+                        </a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li>
+                            <form method="POST" action="{{ url_for('main.delete_reading_task', task_id=reading_task.id) }}" 
+                                  onsubmit="return confirm('Are you sure you want to delete this reading task?');" class="d-inline">
+                                <button type="submit" class="dropdown-item text-danger">
+                                    <i class="fas fa-trash"></i> Delete Task
+                                </button>
+                            </form>
+                        </li>
+                    </ul>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="row">
+                <div class="col-lg-8">
+                    <!-- Task Overview -->
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">Task Overview</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <table class="table table-borderless table-sm">
+                                        <tr>
+                                            <td><strong>Cycle Type:</strong></td>
+                                            <td>{{ reading_task.cycle_type.title() }}</td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Task Type:</strong></td>
+                                            <td>
+                                                {% if reading_task.is_recurring %}
+                                                    <span class="badge bg-info">Recurring</span>
+                                                {% else %}
+                                                    <span class="badge bg-secondary">One-time</span>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Start Date:</strong></td>
+                                            <td>{{ reading_task.start_date.strftime('%Y-%m-%d') }}</td>
+                                        </tr>
+                                        {% if reading_task.end_date %}
+                                        <tr>
+                                            <td><strong>End Date:</strong></td>
+                                            <td>{{ reading_task.end_date.strftime('%Y-%m-%d') }}</td>
+                                        </tr>
+                                        {% endif %}
+                                    </table>
+                                </div>
+                                <div class="col-md-6">
+                                    <table class="table table-borderless table-sm">
+                                        <tr>
+                                            <td><strong>Deadline:</strong></td>
+                                            <td>{{ reading_task.deadline_days }} days per cycle</td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Created:</strong></td>
+                                            <td>{{ reading_task.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Group:</strong></td>
+                                            <td>
+                                                <a href="{{ url_for('main.group_detail', group_id=reading_task.group_id) }}">
+                                                    {{ reading_task.group.name }}
+                                                </a>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Status:</strong></td>
+                                            <td>
+                                                {% if reading_task.is_active %}
+                                                    <span class="badge bg-success">Active</span>
+                                                {% else %}
+                                                    <span class="badge bg-secondary">Inactive</span>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Reading Cycles -->
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">Reading Cycles</h5>
+                        </div>
+                        <div class="card-body">
+                            {% if stats.cycles %}
+                            <div class="table-responsive">
+                                <table class="table table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th>Cycle</th>
+                                            <th>Period</th>
+                                            <th>Status</th>
+                                            <th>Progress</th>
+                                            <th>Completion</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for cycle in stats.cycles %}
+                                        <tr>
+                                            <td>
+                                                <strong>Cycle {{ cycle.cycle_number }}</strong>
+                                            </td>
+                                            <td>
+                                                {{ cycle.start_date.strftime('%m/%d') }} - {{ cycle.end_date.strftime('%m/%d') }}
+                                            </td>
+                                            <td>
+                                                {% if cycle.status == 'pending' %}
+                                                    <span class="badge bg-secondary">Pending</span>
+                                                {% elif cycle.status == 'active' %}
+                                                    <span class="badge bg-primary">Active</span>
+                                                {% elif cycle.status == 'completed' %}
+                                                    <span class="badge bg-success">Completed</span>
+                                                {% elif cycle.status == 'overdue' %}
+                                                    <span class="badge bg-danger">Overdue</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                <div class="progress" style="height: 20px; width: 100px;">
+                                                    <div class="progress-bar" role="progressbar" 
+                                                         style="width: {{ cycle.get_completion_percentage() }}%"
+                                                         aria-valuenow="{{ cycle.get_completion_percentage() }}" 
+                                                         aria-valuemin="0" aria-valuemax="100">
+                                                        {{ "%.0f"|format(cycle.get_completion_percentage()) }}%
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                {{ cycle.chapter_assignments.filter_by(is_completed=True).count() }}/51
+                                            </td>
+                                            <td>
+                                                <a href="{{ url_for('main.reading_cycle_detail', task_id=reading_task.id, cycle_id=cycle.id) }}" 
+                                                   class="btn btn-sm btn-outline-primary">
+                                                    <i class="fas fa-eye"></i> View
+                                                </a>
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                            {% else %}
+                            <div class="text-center py-4">
+                                <i class="fas fa-calendar-alt fa-3x text-muted mb-3"></i>
+                                <h6 class="text-muted">No Reading Cycles</h6>
+                                <p class="text-muted">No reading cycles have been created for this task yet.</p>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-4">
+                    <!-- Statistics Card -->
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h6 class="card-title mb-0">
+                                <i class="fas fa-chart-bar"></i> Statistics
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <!-- Overall Progress -->
+                            <div class="mb-4">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="font-weight-bold">Overall Progress</span>
+                                    <span class="font-weight-bold">{{ "%.1f"|format(stats.overall_completion) }}%</span>
+                                </div>
+                                <div class="progress" style="height: 12px;">
+                                    <div class="progress-bar" role="progressbar" 
+                                         style="width: {{ stats.overall_completion }}%"
+                                         aria-valuenow="{{ stats.overall_completion }}" 
+                                         aria-valuemin="0" aria-valuemax="100"></div>
+                                </div>
+                            </div>
+
+                            <!-- Cycle Statistics -->
+                            <div class="row text-center">
+                                <div class="col-6 mb-3">
+                                    <div class="border rounded p-3">
+                                        <div class="h4 text-primary mb-1">{{ stats.total_cycles }}</div>
+                                        <div class="text-sm text-muted">Total Cycles</div>
+                                    </div>
+                                </div>
+                                <div class="col-6 mb-3">
+                                    <div class="border rounded p-3">
+                                        <div class="h4 text-success mb-1">{{ stats.completed_cycles }}</div>
+                                        <div class="text-sm text-muted">Completed</div>
+                                    </div>
+                                </div>
+                                <div class="col-6 mb-3">
+                                    <div class="border rounded p-3">
+                                        <div class="h4 text-warning mb-1">{{ stats.active_cycles }}</div>
+                                        <div class="text-sm text-muted">Active</div>
+                                    </div>
+                                </div>
+                                <div class="col-6 mb-3">
+                                    <div class="border rounded p-3">
+                                        <div class="h4 text-danger mb-1">{{ stats.overdue_cycles }}</div>
+                                        <div class="text-sm text-muted">Overdue</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Current Cycle Card -->
+                    {% if stats.current_cycle %}
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h6 class="card-title mb-0">
+                                <i class="fas fa-clock"></i> Current Cycle
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <span class="font-weight-bold">Cycle {{ stats.current_cycle.cycle_number }}</span>
+                                <span class="badge bg-primary">{{ stats.current_cycle.status.title() }}</span>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <div class="text-sm text-muted mb-1">Period</div>
+                                <div>{{ stats.current_cycle.start_date.strftime('%Y-%m-%d') }} to {{ stats.current_cycle.end_date.strftime('%Y-%m-%d') }}</div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <div class="text-sm text-muted mb-1">Progress</div>
+                                <div class="progress" style="height: 8px;">
+                                    <div class="progress-bar" role="progressbar" 
+                                         style="width: {{ stats.current_cycle.get_completion_percentage() }}%"
+                                         aria-valuenow="{{ stats.current_cycle.get_completion_percentage() }}" 
+                                         aria-valuemin="0" aria-valuemax="100"></div>
+                                </div>
+                                <div class="text-sm mt-1">
+                                    {{ stats.current_cycle.chapter_assignments.filter_by(is_completed=True).count() }}/51 chapters completed
+                                </div>
+                            </div>
+                            
+                            <a href="{{ url_for('main.reading_cycle_detail', task_id=reading_task.id, cycle_id=stats.current_cycle.id) }}" 
+                               class="btn btn-sm btn-primary w-100">
+                                <i class="fas fa-eye"></i> View Current Cycle
+                            </a>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <!-- Quick Actions -->
+                    {% if can_manage %}
+                    <div class="card">
+                        <div class="card-header">
+                            <h6 class="card-title mb-0">
+                                <i class="fas fa-tools"></i> Quick Actions
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="d-grid gap-2">
+                                <a href="{{ url_for('main.edit_reading_task', task_id=reading_task.id) }}" 
+                                   class="btn btn-outline-primary btn-sm">
+                                    <i class="fas fa-edit"></i> Edit Task
+                                </a>
+                                {% if can_reassign %}
+                                <a href="{{ url_for('main.group_participants', group_id=reading_task.group_id) }}" 
+                                   class="btn btn-outline-info btn-sm">
+                                    <i class="fas fa-users"></i> Manage Participants
+                                </a>
+                                {% endif %}
+                                <button class="btn btn-outline-success btn-sm" onclick="refreshData()">
+                                    <i class="fas fa-sync-alt"></i> Refresh Data
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function refreshData() {
+    location.reload();
+}
+
+// Auto-refresh every 60 seconds
+setInterval(refreshData, 60000);
+
+// Update progress bars with animation
+document.addEventListener('DOMContentLoaded', function() {
+    const progressBars = document.querySelectorAll('.progress-bar');
+    progressBars.forEach(bar => {
+        const width = bar.style.width;
+        bar.style.width = '0%';
+        setTimeout(() => {
+            bar.style.transition = 'width 1s ease-in-out';
+            bar.style.width = width;
+        }, 100);
+    });
+});
+</script>
+{% endblock %}

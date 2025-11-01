@@ -1,0 +1,339 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1>Manage Active Participants</h1>
+        <p class="text-muted">Group: {{ group.name }} in {{ group.community.name }}</p>
+    </div>
+    <a href="{{ url_for('main.group_detail', group_id=group.id) }}" 
+       class="btn btn-secondary">
+        <i class="fas fa-arrow-left"></i> Back to Group
+    </a>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for category, message in messages %}
+            <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+{% endwith %}
+
+<!-- Participant Status Overview -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <div class="h3 text-success mb-0">{{ participants_data.active_count }}</div>
+                <div class="text-muted">Active Participants</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <div class="h3 text-info mb-0">{{ participants_data.available_count }}</div>
+                <div class="text-muted">Available Members</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <div class="h3 text-warning mb-0">{{ participants_data.spots_remaining }}</div>
+                <div class="text-muted">Spots Remaining</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <div class="h3 text-primary mb-0">{{ participants_data.max_participants }}</div>
+                <div class="text-muted">Maximum Allowed</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Progress Bar -->
+<div class="card mb-4">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="mb-0">Participant Selection Progress</h6>
+            <span class="text-muted">{{ participants_data.active_count }} / {{ participants_data.max_participants }}</span>
+        </div>
+        <div class="progress" style="height: 20px;">
+            <div class="progress-bar {{ 'bg-success' if participants_data.active_count >= 51 else 'bg-info' }}" 
+                 role="progressbar" 
+                 style="width: {{ (participants_data.active_count / participants_data.max_participants * 100) }}%">
+                {{ "%.0f"|format(participants_data.active_count / participants_data.max_participants * 100) }}%
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Auto Selection Tools -->
+{% if participants_data.available_count > 0 %}
+<div class="card mb-4">
+    <div class="card-header">
+        <h5 class="mb-0">
+            <i class="fas fa-magic"></i> Auto Selection Tools
+        </h5>
+    </div>
+    <div class="card-body">
+        <form method="POST" action="{{ url_for('main.auto_select_participants', group_id=group.id) }}">
+            <div class="row">
+                <div class="col-md-3">
+                    <label for="count" class="form-label">Number to Select</label>
+                    <input type="number" class="form-control" id="count" name="count" 
+                           value="{{ min(participants_data.spots_remaining, participants_data.available_count + participants_data.active_count) }}" 
+                           min="1" max="51" required>
+                </div>
+                <div class="col-md-4">
+                    <label for="selection_method" class="form-label">Selection Method</label>
+                    <select class="form-select" id="selection_method" name="selection_method" required>
+                        <option value="random">Random Selection</option>
+                        <option value="oldest_members">Oldest Members First</option>
+                        <option value="newest_members">Newest Members First</option>
+                    </select>
+                </div>
+                <div class="col-md-5 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary me-2" 
+                            onclick="return confirm('This will replace current participant selection. Continue?')">
+                        <i class="fas fa-magic"></i> Auto Select
+                    </button>
+                    <small class="text-muted">This will replace current selection</small>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<!-- Participant Selection Interface -->
+<div class="card">
+    <div class="card-header">
+        <h5 class="mb-0">
+            <i class="fas fa-user-check"></i> Select Active Participants
+        </h5>
+    </div>
+    <div class="card-body">
+        <form method="POST" action="{{ url_for('main.bulk_update_participants', group_id=group.id) }}" id="participantForm">
+            <div class="row">
+                <!-- Available Members -->
+                <div class="col-md-6">
+                    <h6 class="text-primary">Available Members ({{ participants_data.available_count }})</h6>
+                    <div class="border rounded p-3" style="height: 400px; overflow-y: auto;">
+                        {% if participants_data.non_participants %}
+                        {% for item in participants_data.non_participants %}
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" 
+                                   name="participant_user_ids" 
+                                   value="{{ item.user_id }}" 
+                                   id="available_{{ item.user_id }}">
+                            <label class="form-check-label d-flex align-items-center" for="available_{{ item.user_id }}">
+                                {% if item.user.profile_picture %}
+                                <img src="{{ item.user.profile_picture }}" 
+                                     alt="{{ item.user.name }}" 
+                                     class="rounded-circle me-2" 
+                                     width="32" height="32">
+                                {% else %}
+                                <div class="bg-secondary rounded-circle d-flex align-items-center justify-content-center me-2" 
+                                     style="width: 32px; height: 32px;">
+                                    <span class="text-white small">{{ item.user.name[0].upper() }}</span>
+                                </div>
+                                {% endif %}
+                                <div>
+                                    <div class="fw-bold">{{ item.user.name }}</div>
+                                    <div class="small text-muted">Joined: {{ item.joined_at.strftime('%Y-%m-%d') }}</div>
+                                </div>
+                            </label>
+                        </div>
+                        {% endfor %}
+                        {% else %}
+                        <div class="text-center text-muted py-4">
+                            <i class="fas fa-users fa-2x mb-2"></i>
+                            <p>All members are already active participants</p>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <!-- Active Participants -->
+                <div class="col-md-6">
+                    <h6 class="text-success">Active Participants ({{ participants_data.active_count }})</h6>
+                    <div class="border rounded p-3" style="height: 400px; overflow-y: auto;">
+                        {% if participants_data.active_participants %}
+                        {% for item in participants_data.active_participants %}
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" 
+                                   name="participant_user_ids" 
+                                   value="{{ item.user_id }}" 
+                                   id="active_{{ item.user_id }}" 
+                                   checked>
+                            <label class="form-check-label d-flex align-items-center" for="active_{{ item.user_id }}">
+                                {% if item.user.profile_picture %}
+                                <img src="{{ item.user.profile_picture }}" 
+                                     alt="{{ item.user.name }}" 
+                                     class="rounded-circle me-2" 
+                                     width="32" height="32">
+                                {% else %}
+                                <div class="bg-success rounded-circle d-flex align-items-center justify-content-center me-2" 
+                                     style="width: 32px; height: 32px;">
+                                    <span class="text-white small">{{ item.user.name[0].upper() }}</span>
+                                </div>
+                                {% endif %}
+                                <div>
+                                    <div class="fw-bold">{{ item.user.name }}</div>
+                                    <div class="small text-muted">Selected: {{ item.selected_at.strftime('%Y-%m-%d') }}</div>
+                                </div>
+                            </label>
+                        </div>
+                        {% endfor %}
+                        {% else %}
+                        <div class="text-center text-muted py-4">
+                            <i class="fas fa-user-plus fa-2x mb-2"></i>
+                            <p>No active participants selected yet</p>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Selection Controls -->
+            <div class="mt-4">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="btn-group" role="group">
+                            <button type="button" class="btn btn-outline-primary btn-sm" onclick="selectAll()">
+                                <i class="fas fa-check-square"></i> Select All
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="selectNone()">
+                                <i class="fas fa-square"></i> Select None
+                            </button>
+                            <button type="button" class="btn btn-outline-info btn-sm" onclick="invertSelection()">
+                                <i class="fas fa-exchange-alt"></i> Invert Selection
+                            </button>
+                        </div>
+                    </div>
+                    <div class="col-md-6 text-end">
+                        <div class="d-flex justify-content-end align-items-center">
+                            <span class="me-3 text-muted">
+                                Selected: <span id="selectedCount">{{ participants_data.active_count }}</span> / {{ participants_data.max_participants }}
+                            </span>
+                            <button type="submit" class="btn btn-success">
+                                <i class="fas fa-save"></i> Update Participants
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Guidelines -->
+<div class="card mt-4">
+    <div class="card-header">
+        <h5 class="mb-0">
+            <i class="fas fa-info-circle"></i> Active Participant Guidelines
+        </h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6">
+                <h6 class="text-primary">Selection Rules</h6>
+                <ul class="small">
+                    <li>Maximum 51 active participants per group</li>
+                    <li>Only group members can be selected as active participants</li>
+                    <li>Active participants are eligible for reading task assignments</li>
+                    <li>Selection can be updated at any time</li>
+                </ul>
+            </div>
+            <div class="col-md-6">
+                <h6 class="text-primary">Auto Selection Methods</h6>
+                <ul class="small">
+                    <li><strong>Random:</strong> Randomly selects from all members</li>
+                    <li><strong>Oldest Members:</strong> Selects members who joined earliest</li>
+                    <li><strong>Newest Members:</strong> Selects members who joined most recently</li>
+                    <li>Auto selection replaces current participant selection</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Update selected count in real-time
+function updateSelectedCount() {
+    const checkboxes = document.querySelectorAll('input[name="participant_user_ids"]:checked');
+    const count = checkboxes.length;
+    document.getElementById('selectedCount').textContent = count;
+    
+    // Validate maximum limit
+    const maxParticipants = {{ participants_data.max_participants }};
+    const submitButton = document.querySelector('button[type="submit"]');
+    
+    if (count > maxParticipants) {
+        submitButton.disabled = true;
+        submitButton.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Too Many Selected';
+        submitButton.className = 'btn btn-danger';
+    } else {
+        submitButton.disabled = false;
+        submitButton.innerHTML = '<i class="fas fa-save"></i> Update Participants';
+        submitButton.className = 'btn btn-success';
+    }
+}
+
+// Selection helper functions
+function selectAll() {
+    const checkboxes = document.querySelectorAll('input[name="participant_user_ids"]');
+    checkboxes.forEach(cb => cb.checked = true);
+    updateSelectedCount();
+}
+
+function selectNone() {
+    const checkboxes = document.querySelectorAll('input[name="participant_user_ids"]');
+    checkboxes.forEach(cb => cb.checked = false);
+    updateSelectedCount();
+}
+
+function invertSelection() {
+    const checkboxes = document.querySelectorAll('input[name="participant_user_ids"]');
+    checkboxes.forEach(cb => cb.checked = !cb.checked);
+    updateSelectedCount();
+}
+
+// Initialize event listeners
+document.addEventListener('DOMContentLoaded', function() {
+    const checkboxes = document.querySelectorAll('input[name="participant_user_ids"]');
+    checkboxes.forEach(cb => {
+        cb.addEventListener('change', updateSelectedCount);
+    });
+    
+    // Initial count update
+    updateSelectedCount();
+    
+    // Form validation
+    document.getElementById('participantForm').addEventListener('submit', function(e) {
+        const selectedCount = document.querySelectorAll('input[name="participant_user_ids"]:checked').length;
+        const maxParticipants = {{ participants_data.max_participants }};
+        
+        if (selectedCount > maxParticipants) {
+            e.preventDefault();
+            alert(`Cannot select more than ${maxParticipants} participants. Currently selected: ${selectedCount}`);
+            return false;
+        }
+        
+        return confirm(`Update active participants? This will set ${selectedCount} members as active participants.`);
+    });
+});
+</script>
+
+<!-- Font Awesome for icons -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+{% endblock %}

@@ -1,0 +1,20 @@
+# Core Flask dependencies
+Flask==2.3.3
+Flask-SQLAlchemy==3.0.5
+Flask-Migrate==4.0.5
+Flask-Login==0.6.3
+Flask-WTF==1.1.1
+WTForms==3.0.1
+
+# Database
+SQLAlchemy==2.0.21
+
+# Authentication
+Authlib==1.2.1
+requests==2.31.0
+
+# Email
+Flask-Mail==0.9.1
+
+# Environment management
+python-dotenv==1.0.0

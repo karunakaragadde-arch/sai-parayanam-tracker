@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1>Manage Administrators</h1>
+        <p class="text-muted">Community: {{ community.name }}</p>
+    </div>
+    <a href="{{ url_for('main.community_detail', community_id=community.id) }}" 
+       class="btn btn-secondary">
+        <i class="fas fa-arrow-left"></i> Back to Community
+    </a>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for category, message in messages %}
+            <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+{% endwith %}
+
+<!-- Assign New Admin -->
+{% if available_users %}
+<div class="card mb-4">
+    <div class="card-header">
+        <h4 class="mb-0">
+            <i class="fas fa-user-plus"></i> Assign New Administrator
+        </h4>
+    </div>
+    <div class="card-body">
+        <form method="POST" action="{{ url_for('main.assign_community_admin', community_id=community.id) }}">
+            <div class="row">
+                <div class="col-md-5">
+                    <label for="user_id" class="form-label">Select User</label>
+                    <select class="form-select" id="user_id" name="user_id" required>
+                        <option value="">Choose a user...</option>
+                        {% for user in available_users %}
+                        <option value="{{ user.id }}">{{ user.name }} ({{ user.email }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label for="role_type" class="form-label">Role Type</label>
+                    <select class="form-select" id="role_type" name="role_type" required>
+                        <option value="community_admin">Community Administrator</option>
+                        {% if can_assign_super_admin %}
+                        <option value="community_super_admin">Community Super Administrator</option>
+                        {% endif %}
+                    </select>
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-plus"></i> Assign Role
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<!-- Current Administrators -->
+<div class="card">
+    <div class="card-header">
+        <h4 class="mb-0">
+            <i class="fas fa-user-shield"></i> Current Administrators ({{ admins|length }})
+        </h4>
+    </div>
+    <div class="card-body">
+        {% if admins %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th>Assigned Date</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for admin in admins %}
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center">
+                                {% if admin.user.profile_picture %}
+                                <img src="{{ admin.user.profile_picture }}" 
+                                     alt="{{ admin.user.name }}" 
+                                     class="rounded-circle me-2" 
+                                     width="32" height="32">
+                                {% else %}
+                                <div class="bg-primary rounded-circle d-flex align-items-center justify-content-center me-2" 
+                                     style="width: 32px; height: 32px;">
+                                    <span class="text-white small">{{ admin.user.name[0].upper() }}</span>
+                                </div>
+                                {% endif %}
+                                {{ admin.user.name }}
+                            </div>
+                        </td>
+                        <td>{{ admin.user.email }}</td>
+                        <td>
+                            <span class="badge bg-{{ 'primary' if admin.role_type == 'community_super_admin' else 'secondary' }}">
+                                {{ admin.role_type.replace('_', ' ').title() }}
+                            </span>
+                        </td>
+                        <td>{{ admin.assigned_at.strftime('%Y-%m-%d %I:%M %p') }}</td>
+                        <td>
+                            {% if admin.user_id != current_user.id %}
+                            <button type="button" class="btn btn-outline-danger btn-sm" 
+                                    data-bs-toggle="modal" 
+                                    data-bs-target="#removeModal{{ admin.id }}">
+                                <i class="fas fa-user-minus"></i> Remove
+                            </button>
+                            {% else %}
+                            <span class="text-muted small">
+                                <i class="fas fa-info-circle"></i> You cannot remove yourself
+                            </span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-4">
+            <i class="fas fa-user-shield fa-2x text-muted mb-3"></i>
+            <p class="text-muted">No administrators assigned to this community yet.</p>
+            {% if available_users %}
+            <p class="text-muted">Use the form above to assign the first administrator.</p>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Role Information -->
+<div class="card mt-4">
+    <div class="card-header">
+        <h5 class="mb-0">
+            <i class="fas fa-info-circle"></i> Administrator Role Information
+        </h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6">
+                <h6 class="text-primary">Community Administrator</h6>
+                <ul class="small">
+                    <li>Manage all groups within the community</li>
+                    <li>Create and delete groups</li>
+                    <li>Assign group administrators</li>
+                    <li>View community-wide reports</li>
+                    <li>Manage group memberships</li>
+                </ul>
+            </div>
+            <div class="col-md-6">
+                <h6 class="text-primary">Community Super Administrator</h6>
+                <ul class="small">
+                    <li>All Community Administrator permissions</li>
+                    <li>Assign other Community Administrators</li>
+                    <li>Assign Community Super Administrators</li>
+                    <li>Enhanced reporting and analytics access</li>
+                    <li>Priority support and escalation</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Remove Admin Modals -->
+{% for admin in admins %}
+{% if admin.user_id != current_user.id %}
+<div class="modal fade" id="removeModal{{ admin.id }}" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Remove Administrator</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to remove <strong>{{ admin.user.name }}</strong> from the 
+                   <strong>{{ admin.role_type.replace('_', ' ').title() }}</strong> role?</p>
+                <p class="text-warning">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    This will immediately revoke their administrative access to this community.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <form method="POST" 
+                      action="{{ url_for('main.remove_community_admin', community_id=community.id, user_id=admin.user_id) }}" 
+                      class="d-inline">
+                    <input type="hidden" name="role_type" value="{{ admin.role_type }}">
+                    <button type="submit" class="btn btn-danger">Remove Administrator</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endfor %}
+
+<!-- Font Awesome for icons -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+{% endblock %}

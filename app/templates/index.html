@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8 mx-auto">
+        <div class="jumbotron bg-light p-5 rounded">
+            <h1 class="display-4">Welcome to Sai Parayanam Tracker</h1>
+            <p class="lead">Manage and track recurring Sai Parayanam reading tasks among devotees of Sri Shirdi Sai Baba.</p>
+            <hr class="my-4">
+            <p>Join groups, get chapter assignments, and track your reading progress.</p>
+            <a class="btn btn-primary btn-lg" href="{{ url_for('auth.login') }}" role="button">Get Started</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
